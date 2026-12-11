@@ -1,0 +1,42 @@
+headless_editor.me:
+  path: '/api/editor/me'
+  defaults:
+    _controller: '\Drupal\headless_editor\Controller\EditorController::me'
+  methods: [GET]
+  requirements:
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE
+
+headless_editor.content:
+  path: '/api/editor/content'
+  defaults:
+    _controller: '\Drupal\headless_editor\Controller\EditorController::content'
+  methods: [GET]
+  requirements:
+    _permission: 'access content overview'
+  options:
+    no_cache: TRUE
+
+headless_editor.form:
+  path: '/api/editor/form/node/{bundle}'
+  defaults:
+    _controller: '\Drupal\headless_editor\Controller\EditorController::form'
+  methods: [GET]
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    bundle: '[a-z0-9_]+'
+  options:
+    no_cache: TRUE
+
+headless_editor.autocomplete:
+  path: '/api/editor/autocomplete/node/{bundle}/{field}'
+  defaults:
+    _controller: '\Drupal\headless_editor\Controller\EditorController::autocomplete'
+  methods: [GET]
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    bundle: '[a-z0-9_]+'
+    field: '[a-z0-9_]+'
+  options:
+    no_cache: TRUE

@@ -1,0 +1,30 @@
+---
+import { getArticles } from "../lib/drupal.js";
+import "../style.css";
+
+// Runs on the server in dev, at build time for a static build. DRUPAL_URL comes from .env.
+let articles = [];
+let error = null;
+try {
+  articles = await getArticles(import.meta.env.DRUPAL_URL);
+} catch (e) {
+  error = e.message;
+}
+---
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Drupal + Astro</title></head>
+  <body>
+    <main>
+      <h1>Articles from Drupal</h1>
+      {error && <p class="error">{error}</p>}
+      {!error && articles.length === 0 && <p>No articles yet. Create one in Drupal.</p>}
+      {articles.map((a) => (
+        <article>
+          <h2>{a.title}</h2>
+          <time datetime={a.created}>{a.created.slice(0, 10)}</time>
+          <p>{a.excerpt}</p>
+        </article>
+      ))}
+    </main>
+  </body>
+</html>

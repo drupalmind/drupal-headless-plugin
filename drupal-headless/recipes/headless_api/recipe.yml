@@ -1,0 +1,24 @@
+name: 'Headless API'
+description: 'Turns a Drupal site into a headless CMS: JSON:API (read-only by default), OAuth2 for frontend clients, path-to-entity routing, clean URLs and image styles.'
+type: 'Site'
+install:
+  - serialization
+  - jsonapi
+  - jsonapi_extras
+  - consumers
+  - simple_oauth
+  - decoupled_router
+  - path
+  - pathauto
+  - image
+  - media
+config:
+  actions:
+    # Writes go through OAuth-authenticated clients only; flip this in
+    # jsonapi.settings when the frontend needs to create content.
+    jsonapi.settings:
+      simpleConfigUpdate:
+        read_only: true
+    user.role.anonymous:
+      grantPermissions:
+        - 'access content'

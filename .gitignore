@@ -1,0 +1,7 @@
+# Local test site made with the plugin (its own vendor, node_modules and generated test passwords).
+/demo/
+
+node_modules/
+.idea/
+.DS_Store
+*.log

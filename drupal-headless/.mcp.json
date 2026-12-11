@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "drupal-bootstrap": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/drupal-bootstrap/dist/index.js"]
+    }
+  }
+}

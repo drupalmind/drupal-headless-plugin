@@ -1,0 +1,11 @@
+name: 'Headless editor'
+type: module
+description: 'Endpoints that let a decoupled frontend edit content: who is signed in, a content overview, and each content type''s form as Drupal defines it.'
+package: Headless
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - drupal:node
+  - drupal:jsonapi
+  - drupal:serialization
+  - drupal:user
+  - drupal:filter
