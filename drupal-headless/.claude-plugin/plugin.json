@@ -2,5 +2,16 @@
   "name": "drupal-headless",
   "version": "0.1.0",
   "description": "Install Drupal with DDEV and turn it into a headless CMS (JSON:API, OAuth, CORS, decoupled routing) with a frontend starter.",
-  "keywords": ["drupal", "headless", "jsonapi", "ddev", "nextjs"]
+  "author": {
+    "name": "drupalmind",
+    "url": "https://github.com/drupalmind"
+  },
+  "keywords": [
+    "drupal",
+    "headless",
+    "jsonapi",
+    "ddev",
+    "nextjs"
+  ],
+  "repository": "https://github.com/drupalmind/drupal-headless-plugin"
 }

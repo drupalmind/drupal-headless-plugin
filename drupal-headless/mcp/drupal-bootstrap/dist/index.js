@@ -37420,7 +37420,7 @@ function registerEditorialTools(server2) {
     "editorial_setup",
     {
       title: "Set up editing from the frontend",
-      description: "Lets the frontend create and edit content while Drupal keeps content types, fields, form layout, roles and users. Installs the headless_editor module (/api/editor/*: signed-in user, content overview, each content type's form display limited to the fields the user may edit), allows JSON:API writes (still bound to Drupal permissions), creates the content_admin and content_editor roles with permissions for every existing content type, applies core's administrator_role recipe, and creates the users admin, content-admin, content-editor and test-user. Passwords are generated, written to test-users.local.json in the project (git-ignored) and not returned. Run it again after adding a content type so editors get permissions for it.",
+      description: "Lets the frontend create and edit content while Drupal keeps content types, fields, form layout, roles and users. Installs Field UI (so fields and form layout are managed in Drupal's admin) and the headless_editor module (/api/editor/*: signed-in user, content overview, each content type's form display limited to the fields the user may edit), allows JSON:API writes (still bound to Drupal permissions), creates the content_admin and content_editor roles with permissions for every existing content type, applies core's administrator_role recipe, and creates the users admin, content-admin, content-editor and test-user. Passwords are generated, written to test-users.local.json in the project (git-ignored) and not returned. Run it again after adding a content type so editors get permissions for it.",
       inputSchema: {
         project_dir: projectDir,
         create_users: external_exports.boolean().default(true).describe("Create or update the four test accounts. Existing passwords in test-users.local.json are kept.")
@@ -37435,7 +37435,7 @@ function registerEditorialTools(server2) {
       mkdirSync3(dirname3(dest), { recursive: true });
       cpSync3(src, dest, { recursive: true });
       log.note(`\u2714 copied headless_editor to ${p.docroot}/modules/custom`);
-      await log.step("drush pm:install headless_editor", drush(p, ["pm:install", "headless_editor", "--yes"]));
+      await log.step("drush pm:install headless_editor field_ui", drush(p, ["pm:install", "headless_editor", "field_ui", "--yes"]));
       const adminRecipe = join6(p.dir, p.docroot, "core", "recipes", "administrator_role");
       if (existsSync6(adminRecipe)) await log.step("drush recipe administrator_role", drush(p, ["recipe", phpPath(p, adminRecipe), "--yes"]));
       await log.step("allow JSON:API writes", drush(p, ["config:set", "jsonapi.settings", "read_only", "0", "--yes"]));
@@ -37463,7 +37463,7 @@ ${tail(r.stdout + r.stderr, 2e3)}`);
       log.note(`Roles cover content types: ${res.bundles.join(", ") || "none yet"}.`);
       for (const u of res.users) log.note(`  ${u.created ? "created" : "updated"} ${u.name} (${u.roles.join(", ") || "authenticated only"})`);
       if (res.users.length) log.note(`Passwords are in ${credsFile} (git-ignored, not shown here).`);
-      log.note("Users, roles and content types stay in Drupal's admin UI. Run config_export to record the roles.");
+      log.note("Users, roles, content types, fields and form layout stay in Drupal's admin UI. Run config_export to record the changes.");
       return ok(log.text());
     })
   );
@@ -37582,7 +37582,7 @@ Project ready at ${dir}${d?.url ? `, URL ${d.url}` : ""}. Next: site_install.`);
     "site_install",
     {
       title: "Install Drupal site",
-      description: "Runs drush site:install on a project made by project_create (or any DDEV/Composer Drupal project), points config sync to ../config/sync so config lives in git, and returns a one-time admin login link. Wipes the database if a site is already installed, so it needs confirm: true then.",
+      description: "Runs drush site:install on a project made by project_create (or any DDEV/Composer Drupal project), points config sync to ../config/sync so config lives in git, gives the minimal profile the admin menu (Toolbar), Field UI, the configuration sync pages and the Claro admin theme, and returns a one-time admin login link. Wipes the database if a site is already installed, so it needs confirm: true then.",
       inputSchema: {
         project_dir: projectDir,
         profile: machineName.default("minimal").describe("minimal for a headless backend (add content types with sample_content_create or core recipes); standard adds the Olivero/Claro themes and more modules but, on current Drupal 11 (checked on 11.4.14), no content types; Drupal CMS uses drupal_cms_installer"),
@@ -37618,6 +37618,15 @@ Project ready at ${dir}${d?.url ? `, URL ${d.url}` : ""}. Next: site_install.`);
           20 * 6e4
         )
       );
+      if (profile === "minimal") {
+        await log.step(
+          "admin UI: drush pm:install toolbar field_ui config",
+          drush(p, ["pm:install", "toolbar", "field_ui", "config", "--yes"])
+        );
+        await log.step("admin theme: drush theme:install claro", drush(p, ["theme:install", "claro", "--yes"]));
+        await log.step("use Claro for admin pages", drush(p, ["config:set", "system.theme", "admin", "claro", "--yes"]));
+        await log.step("use Claro when editing content", drush(p, ["config:set", "node.settings", "use_admin_theme", "true", "--input-format=yaml", "--yes"]));
+      }
       mkdirSync4(join7(p.dir, "config", "sync"), { recursive: true });
       const added = ensureSettingsBlock(p, "config-sync", "$settings['config_sync_directory'] = '../config/sync';");
       log.note(`${added === "added" ? "\u2714" : "\u2022"} config sync directory set to ../config/sync`);

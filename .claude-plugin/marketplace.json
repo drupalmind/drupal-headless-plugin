@@ -1,0 +1,14 @@
+{
+  "name": "drupal-headless-plugin",
+  "description": "Claude Code plugin for local headless Drupal on DDEV, with a frontend starter and a content editor.",
+  "owner": {
+    "name": "drupalmind"
+  },
+  "plugins": [
+    {
+      "name": "drupal-headless",
+      "source": "./drupal-headless",
+      "description": "Install Drupal with DDEV and turn it into a headless CMS (JSON:API, OAuth, CORS, decoupled routing) with a frontend starter and a content editor."
+    }
+  ]
+}

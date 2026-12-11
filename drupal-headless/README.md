@@ -8,6 +8,14 @@ One plugin for a local headless Drupal: Drupal on DDEV as the backend, plus a fr
 
 or just ask: *"Set up a local headless Drupal with a Vue frontend in ~/Sites/my-site."*
 
+Install it in Claude Code (2.1.275 or later):
+
+```
+/plugin install drupal-headless --marketplace drupalmind/drupal-headless-plugin
+```
+
+Other ways to install are in the [repository README](../README.md#install).
+
 | Frontend | Option | Dev URL | Reaches Drupal through |
 |---|---|---|---|
 | React (Vite) | `react` | http://localhost:5173 | Vite dev proxy |
@@ -23,7 +31,8 @@ Result:
 
 ```
 my-site/
-├── backend/    Drupal 11 on DDEV: JSON:API (read-only, locked down), OAuth, CORS, config in config/sync
+├── backend/    Drupal 11 on DDEV: JSON:API (read-only, locked down), OAuth, CORS, config in config/sync,
+│               admin UI with Toolbar, Claro, Field UI and config import/export
 └── frontend/   the chosen app, listing Drupal articles over JSON:API
 ```
 
@@ -110,7 +119,7 @@ claude mcp add drupal-bootstrap -- node /path/to/drupal-headless/mcp/drupal-boot
 |---|---|---|
 | `env_status` | DDEV/Docker status, project mode, URL, Drupal version | read-only |
 | `project_create` | `ddev config` + `ddev start` + `composer create-project` (core or Drupal CMS) + Drush | empty folder only |
-| `site_install` | `drush site:install`, config sync to `../config/sync`, one-time login link | `confirm` to reinstall |
+| `site_install` | `drush site:install`, admin UI for `minimal` (Toolbar, Claro, Field UI, config pages), config sync to `../config/sync`, one-time login link | `confirm` to reinstall |
 | `headless_preset_apply` | Composer modules, `headless_api` recipe, OAuth keys in `keys/`, CORS, JSON:API lockdown, optional `next` | idempotent |
 | `jsonapi_lockdown` | Disables JSON:API resources for config entities and private content; content types stay exposed | keeps resources you configured |
 | `module_require` | `composer require drupal/<name>` | drupal.org projects only |
@@ -120,7 +129,7 @@ claude mcp add drupal-bootstrap -- node /path/to/drupal-headless/mcp/drupal-boot
 | `drush_run` | allowlisted drush commands | write commands need `confirm` |
 | `sample_content_create` | Adds Basic HTML and the Article and Basic page types if missing, creates demo content owned by admin | 1–20 articles |
 | `frontend_scaffold` | Writes the chosen starter, wires it to Drupal, `npm install`, records versions | empty target, or resumes a failed install |
-| `editorial_setup` | `headless_editor` module, JSON:API writes, `content_admin` and `content_editor` roles, test users (passwords in `test-users.local.json`) | rerun after adding content types |
+| `editorial_setup` | Field UI and the `headless_editor` module, JSON:API writes, `content_admin` and `content_editor` roles, test users (passwords in `test-users.local.json`) | rerun after adding content types |
 
 Commands run through `execFile` without a shell. Admin passwords are never returned; tools hand back `drush uli` links.
 

@@ -75,7 +75,7 @@ export function registerEditorialTools(server: McpServer) {
     {
       title: "Set up editing from the frontend",
       description:
-        "Lets the frontend create and edit content while Drupal keeps content types, fields, form layout, roles and users. Installs the headless_editor module (/api/editor/*: signed-in user, content overview, each content type's form display limited to the fields the user may edit), allows JSON:API writes (still bound to Drupal permissions), creates the content_admin and content_editor roles with permissions for every existing content type, applies core's administrator_role recipe, and creates the users admin, content-admin, content-editor and test-user. Passwords are generated, written to test-users.local.json in the project (git-ignored) and not returned. Run it again after adding a content type so editors get permissions for it.",
+        "Lets the frontend create and edit content while Drupal keeps content types, fields, form layout, roles and users. Installs Field UI (so fields and form layout are managed in Drupal's admin) and the headless_editor module (/api/editor/*: signed-in user, content overview, each content type's form display limited to the fields the user may edit), allows JSON:API writes (still bound to Drupal permissions), creates the content_admin and content_editor roles with permissions for every existing content type, applies core's administrator_role recipe, and creates the users admin, content-admin, content-editor and test-user. Passwords are generated, written to test-users.local.json in the project (git-ignored) and not returned. Run it again after adding a content type so editors get permissions for it.",
       inputSchema: {
         project_dir: projectDir,
         create_users: z.boolean().default(true).describe("Create or update the four test accounts. Existing passwords in test-users.local.json are kept."),
@@ -92,7 +92,8 @@ export function registerEditorialTools(server: McpServer) {
       cpSync(src, dest, { recursive: true });
       log.note(`✔ copied headless_editor to ${p.docroot}/modules/custom`);
 
-      await log.step("drush pm:install headless_editor", drush(p, ["pm:install", "headless_editor", "--yes"]));
+      // Field UI lets admins add fields and arrange the form in Drupal; the minimal profile leaves it off.
+      await log.step("drush pm:install headless_editor field_ui", drush(p, ["pm:install", "headless_editor", "field_ui", "--yes"]));
       const adminRecipe = join(p.dir, p.docroot, "core", "recipes", "administrator_role");
       if (existsSync(adminRecipe)) await log.step("drush recipe administrator_role", drush(p, ["recipe", phpPath(p, adminRecipe), "--yes"]));
       await log.step("allow JSON:API writes", drush(p, ["config:set", "jsonapi.settings", "read_only", "0", "--yes"]));
@@ -129,7 +130,7 @@ export function registerEditorialTools(server: McpServer) {
       log.note(`Roles cover content types: ${res.bundles.join(", ") || "none yet"}.`);
       for (const u of res.users) log.note(`  ${u.created ? "created" : "updated"} ${u.name} (${u.roles.join(", ") || "authenticated only"})`);
       if (res.users.length) log.note(`Passwords are in ${credsFile} (git-ignored, not shown here).`);
-      log.note("Users, roles and content types stay in Drupal's admin UI. Run config_export to record the roles.");
+      log.note("Users, roles, content types, fields and form layout stay in Drupal's admin UI. Run config_export to record the changes.");
       return ok(log.text());
     }),
   );

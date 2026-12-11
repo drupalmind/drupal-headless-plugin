@@ -14,7 +14,7 @@ The `/drupal-headless <folder> [frontend]` command runs this whole flow. Without
 
 1. `env_status` to check DDEV, Docker and whether the folder already holds a project.
 2. `project_create` into `<folder>/backend` (template `recommended-project` unless the user wants Drupal CMS). Keep the default `drupal_version` 11.4: on 11.5.0 the JSON:API Extras install breaks. Use `latest` only if the user insists, and tell them why it may fail.
-3. `site_install` with profile `minimal`. On current Drupal 11 (checked on 11.4.14) the `standard` profile adds no content types, only themes and extra modules.
+3. `site_install` with profile `minimal`. It also adds the admin UI that `minimal` leaves out: Toolbar, Field UI, the config pages, and Claro as admin theme. On current Drupal 11 (checked on 11.4.14) the `standard` profile adds no content types, only themes and extra modules.
 4. `headless_preset_apply` with `frontend_origins` set to the frontend dev URL and `with_next: true` only if they want Next.js preview/revalidation.
 5. `sample_content_create` adds the Article and Basic page types (core recipes) and demo content so the frontend has something to show.
 6. `config_export`, then tell the user to commit.
@@ -28,7 +28,8 @@ Drupal keeps content types, fields, form layout, roles and users; the frontend h
 All three use the same framework-free modules in `src/lib` (copied from `templates/_shared/editor`): fix logic
 there once rather than in each framework's components.
 
-- `editorial_setup` installs the `headless_editor` module, turns JSON:API writes on, and creates
+- `editorial_setup` installs Field UI (fields and form layout are managed in Drupal) and the `headless_editor`
+  module, turns JSON:API writes on, and creates
   the roles `content_admin` (all content, author and date fields) and `content_editor` (creates content,
   edits and deletes their own, can publish), plus the users `admin`, `content-admin`, `content-editor`, `test-user`.
   Passwords go to `<backend>/test-users.local.json` (git-ignored). Never print them; point the user to the file.

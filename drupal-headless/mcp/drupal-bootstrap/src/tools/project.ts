@@ -131,7 +131,7 @@ export function registerProjectTools(server: McpServer) {
     {
       title: "Install Drupal site",
       description:
-        "Runs drush site:install on a project made by project_create (or any DDEV/Composer Drupal project), points config sync to ../config/sync so config lives in git, and returns a one-time admin login link. Wipes the database if a site is already installed, so it needs confirm: true then.",
+        "Runs drush site:install on a project made by project_create (or any DDEV/Composer Drupal project), points config sync to ../config/sync so config lives in git, gives the minimal profile the admin menu (Toolbar), Field UI, the configuration sync pages and the Claro admin theme, and returns a one-time admin login link. Wipes the database if a site is already installed, so it needs confirm: true then.",
       inputSchema: {
         project_dir: projectDir,
         profile: machineName
@@ -170,6 +170,17 @@ export function registerProjectTools(server: McpServer) {
           20 * 60_000,
         ),
       );
+      if (profile === "minimal") {
+        // minimal leaves out Drupal's site-building UI. Add core's admin menu (Toolbar), Field UI (fields and
+        // form layout), the configuration sync pages, and Claro as the admin theme.
+        await log.step(
+          "admin UI: drush pm:install toolbar field_ui config",
+          drush(p, ["pm:install", "toolbar", "field_ui", "config", "--yes"]),
+        );
+        await log.step("admin theme: drush theme:install claro", drush(p, ["theme:install", "claro", "--yes"]));
+        await log.step("use Claro for admin pages", drush(p, ["config:set", "system.theme", "admin", "claro", "--yes"]));
+        await log.step("use Claro when editing content", drush(p, ["config:set", "node.settings", "use_admin_theme", "true", "--input-format=yaml", "--yes"]));
+      }
       mkdirSync(join(p.dir, "config", "sync"), { recursive: true });
       const added = ensureSettingsBlock(p, "config-sync", "$settings['config_sync_directory'] = '../config/sync';");
       log.note(`${added === "added" ? "✔" : "•"} config sync directory set to ../config/sync`);
