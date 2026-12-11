@@ -46,6 +46,29 @@ claude --plugin-dir drupal-headless-plugin/drupal-headless
 
 The MCP server is committed already built (`dist/index.js`), so no `npm install` is needed to run it.
 
+### Only the MCP server, with npx
+
+Other MCP clients (Claude Desktop, Cursor, VS Code, and so on) can run the server straight from GitHub. Add this to the client's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "drupal-bootstrap": {
+      "command": "npx",
+      "args": ["-y", "github:drupalmind/drupal-headless-plugin"]
+    }
+  }
+}
+```
+
+In Claude Code without the plugin:
+
+```bash
+claude mcp add drupal-bootstrap --scope user -- npx -y github:drupalmind/drupal-headless-plugin
+```
+
+npx downloads the repository on first start and keeps a copy in its cache (`~/.npm/_npx`). If a newer version doesn't show up, delete that folder. To stay on one version, add a commit to the spec, as in `github:drupalmind/drupal-headless-plugin#<commit>`. With only the server you get the tools, but not the `/drupal-headless` command or the skill that walks Claude through setup. Ask for the steps by name: `env_status`, `project_create`, `site_install`, `headless_preset_apply`, `sample_content_create`, `frontend_scaffold`, `editorial_setup`.
+
 ### Update or remove
 
 ```

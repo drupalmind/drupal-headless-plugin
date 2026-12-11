@@ -1,0 +1,35 @@
+{
+  "name": "drupal-headless-plugin",
+  "version": "0.1.0",
+  "description": "MCP server that installs Drupal with DDEV and turns it into a headless CMS with a frontend starter and a content editor. Run it with: npx -y github:drupalmind/drupal-headless-plugin",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "drupal-bootstrap-mcp": "drupal-headless/mcp/drupal-bootstrap/dist/index.js"
+  },
+  "files": [
+    "drupal-headless/mcp/drupal-bootstrap/dist/",
+    "drupal-headless/mcp/drupal-bootstrap/package.json",
+    "drupal-headless/templates/",
+    "drupal-headless/recipes/",
+    "drupal-headless/modules/",
+    "drupal-headless/LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "drupal",
+    "headless",
+    "jsonapi",
+    "ddev"
+  ],
+  "author": "drupalmind",
+  "homepage": "https://github.com/drupalmind/drupal-headless-plugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drupalmind/drupal-headless-plugin.git"
+  }
+}

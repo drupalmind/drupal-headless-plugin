@@ -107,11 +107,19 @@ claude --plugin-dir ./drupal-headless
 
 To share it with a team, add it to a plugin marketplace repo and install it with `/plugin install drupal-headless@<marketplace>`.
 
-Or register only the MCP server:
+Or register only the MCP server, straight from GitHub:
+
+```bash
+claude mcp add drupal-bootstrap -- npx -y github:drupalmind/drupal-headless-plugin
+```
+
+or from a clone:
 
 ```bash
 claude mcp add drupal-bootstrap -- node /path/to/drupal-headless/mcp/drupal-bootstrap/dist/index.js
 ```
+
+Other MCP clients use the same `npx -y github:drupalmind/drupal-headless-plugin` command; see the [repository README](../README.md#only-the-mcp-server-with-npx).
 
 ## Tools
 
