@@ -5,6 +5,7 @@
 [![DDEV 1.24+](https://img.shields.io/badge/DDEV-1.24%2B-02A8E2)](https://ddev.com/)
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Frontends](https://img.shields.io/badge/frontends-React%20%C2%B7%20Vue%20%C2%B7%20Angular%20%C2%B7%20Next%20%C2%B7%20Nuxt%20%C2%B7%20SvelteKit%20%C2%B7%20Astro-555)](drupal-headless/README.md#drupal-headless-claude-code-plugin)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/drupalmind/drupal-headless-plugin)](https://github.com/drupalmind/drupal-headless-plugin/commits/main)
 
 A Claude Code plugin that sets up a local headless Drupal: Drupal 11 on DDEV as the backend (JSON:API, OAuth, CORS, decoupled routing), plus a frontend of your choice. Drupal's own admin comes ready for site building: the Toolbar admin menu, Claro as admin theme, Field UI and the configuration pages. The React, Vue and Angular starters include a content editor, where forms come from Drupal's form display and Drupal's roles decide what each user can do.
@@ -135,3 +136,7 @@ The MCP server is TypeScript in `drupal-headless/mcp/drupal-bootstrap`. After ch
 ```bash
 cd drupal-headless/mcp/drupal-bootstrap && npm install && npm run build
 ```
+
+## License
+
+[MIT](LICENSE)

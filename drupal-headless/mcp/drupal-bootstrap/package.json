@@ -1,6 +1,7 @@
 {
   "name": "drupal-bootstrap-mcp",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "MCP server that installs Drupal with DDEV and configures it as a headless CMS.",
   "type": "module",
   "private": true,

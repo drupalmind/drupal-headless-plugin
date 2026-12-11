@@ -6,6 +6,7 @@
     "name": "drupalmind",
     "url": "https://github.com/drupalmind"
   },
+  "license": "MIT",
   "keywords": [
     "drupal",
     "headless",
