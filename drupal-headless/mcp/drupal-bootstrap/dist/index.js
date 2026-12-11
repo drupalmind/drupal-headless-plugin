@@ -36911,212 +36911,20 @@ function registerConfigTools(server2) {
 }
 
 // src/tools/frontend.ts
-import { cpSync, existsSync as existsSync3, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync2, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, join as join3, resolve as resolve2 } from "node:path";
-import { fileURLToPath } from "node:url";
-var FRONTENDS = {
-  // React, Vue and Angular get the public site plus the content editor (shared editor modules) instead of drupal.js.
-  react: { label: "React (Vite)", port: 5173, access: "dev-proxy", env: (u) => `DRUPAL_URL=${u}
-`, editor: { lib: "src/lib", style: "src/style.css" } },
-  vue: { label: "Vue (Vite)", port: 5173, access: "dev-proxy", env: (u) => `DRUPAL_URL=${u}
-`, editor: { lib: "src/lib", style: "src/style.css" } },
-  angular: { label: "Angular (standalone)", port: 4200, access: "dev-proxy", editor: { lib: "src/lib", style: "src/styles.css", types: true } },
-  next: { label: "Next.js (App Router)", port: 3e3, access: "server-fetch", sharedTo: "lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
-` },
-  nuxt: { label: "Nuxt", port: 3e3, access: "server-fetch", sharedTo: "server/utils/drupal.js", env: (u) => `NUXT_DRUPAL_URL=${u}
-` },
-  sveltekit: { label: "SvelteKit", port: 5173, access: "server-fetch", sharedTo: "src/lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
-` },
-  astro: { label: "Astro", port: 4321, access: "server-fetch", sharedTo: "src/lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
-` }
-};
-var FRAMEWORKS = Object.keys(FRONTENDS);
-function templatesRoot() {
-  if (process.env.DRUPAL_HEADLESS_TEMPLATES) return process.env.DRUPAL_HEADLESS_TEMPLATES;
-  return resolve2(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "templates");
-}
-function pinInstalledVersions(dir) {
-  const file2 = join3(dir, "package.json");
-  const pkg = JSON.parse(readFileSync2(file2, "utf8"));
-  const pinned = [];
-  for (const section of ["dependencies", "devDependencies"]) {
-    for (const [name, range] of Object.entries(pkg[section] ?? {})) {
-      if (range !== "latest") continue;
-      const installed = join3(dir, "node_modules", name, "package.json");
-      if (!existsSync3(installed)) continue;
-      const version2 = JSON.parse(readFileSync2(installed, "utf8")).version;
-      pkg[section][name] = `^${version2}`;
-      pinned.push(`${name}@${version2}`);
-    }
-  }
-  writeFileSync(file2, JSON.stringify(pkg, null, 2) + "\n");
-  return pinned;
-}
-function writeApp(framework, fw, target, url2) {
-  const src = join3(templatesRoot(), framework);
-  if (!existsSync3(join3(src, "package.json"))) throw new Error(`Template not found at ${src}. Set DRUPAL_HEADLESS_TEMPLATES.`);
-  mkdirSync(target, { recursive: true });
-  cpSync(src, target, { recursive: true });
-  if (existsSync3(join3(target, "gitignore"))) renameSync(join3(target, "gitignore"), join3(target, ".gitignore"));
-  if (fw.sharedTo) {
-    mkdirSync(dirname(join3(target, fw.sharedTo)), { recursive: true });
-    cpSync(join3(templatesRoot(), "_shared", "drupal.js"), join3(target, fw.sharedTo));
-  }
-  if (fw.env) writeFileSync(join3(target, ".env"), fw.env(url2));
-  if (fw.editor) {
-    const shared = join3(templatesRoot(), "_shared", "editor");
-    mkdirSync(join3(target, fw.editor.lib), { recursive: true });
-    for (const file2 of readdirSync2(shared)) {
-      if (file2 === "style.css") cpSync(join3(shared, file2), join3(target, fw.editor.style));
-      else if (file2.endsWith(".d.ts") ? fw.editor.types : file2.endsWith(".js")) cpSync(join3(shared, file2), join3(target, fw.editor.lib, file2));
-    }
-  }
-  if (framework === "angular") {
-    const route = { target: url2, secure: false, changeOrigin: true, cookieDomainRewrite: { "*": "" } };
-    const paths = ["/jsonapi", "/router", "/sites", "/api/editor", "/user/login", "/user/logout"];
-    writeFileSync(join3(target, "proxy.conf.json"), JSON.stringify(Object.fromEntries(paths.map((p) => [p, route])), null, 2) + "\n");
-    writeFileSync(
-      join3(target, "src", "config.ts"),
-      `// Written by frontend_scaffold.
-export const DRUPAL_URL = ${JSON.stringify(url2)};
-export const SITE_NAME = "Headless Drupal";
-`
-    );
-  }
-  const pkgFile = join3(target, "package.json");
-  const pkg = JSON.parse(readFileSync2(pkgFile, "utf8"));
-  pkg.name = basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || pkg.name;
-  writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
-}
-function registerFrontendTools(server2) {
-  server2.registerTool(
-    "frontend_scaffold",
-    {
-      title: "Scaffold frontend",
-      description: `Creates a frontend app that lists Drupal articles over JSON:API, wired to the Drupal site. Frameworks: ${Object.entries(FRONTENDS).map(([k, f]) => `${k} = ${f.label}, port ${f.port}`).join("; ")}. React, Vue and Angular reach Drupal through their dev server proxy; Next.js, Nuxt, SvelteKit and Astro fetch on the server. Then runs npm install unless install is false.`,
-      inputSchema: {
-        project_dir: projectDir,
-        framework: external_exports.enum(FRAMEWORKS),
-        frontend_dir: external_exports.string().optional().describe("Absolute path for the app; default: a 'frontend' folder next to the Drupal project"),
-        drupal_url: external_exports.string().url().optional().describe("Defaults to the DDEV http:// URL (no local certificate needed)"),
-        install: external_exports.boolean().default(true).describe("Run npm install"),
-        npm_registry: external_exports.string().url().optional().describe("Registry for this install only, e.g. https://registry.npmjs.org/. Default: the user's npm config")
-      }
-    },
-    guarded(async ({ project_dir, framework, frontend_dir, drupal_url, install, npm_registry }) => {
-      const fw = FRONTENDS[framework];
-      const p = detectProject(resolveDir(project_dir));
-      const target = frontend_dir ? resolveDir(frontend_dir) : join3(dirname(p.dir), "frontend");
-      if (target === p.dir) throw new Error("frontend_dir must differ from the Drupal project folder.");
-      const resuming = existsSync3(join3(target, "package.json")) && !existsSync3(join3(target, "node_modules"));
-      if (!resuming && existsSync3(target) && readdirSync2(target).some((f) => f !== ".DS_Store")) {
-        throw new Error(`${target} already exists and is not empty.`);
-      }
-      const d = drupal_url ? null : await ddevDescribe(p.dir);
-      const url2 = (drupal_url ?? d?.httpUrl ?? d?.url)?.replace(/\/$/, "");
-      if (!url2) throw new Error("Could not find the Drupal URL. Start DDEV or pass drupal_url.");
-      const log = new StepLog();
-      if (resuming) {
-        log.note(`\u2022 ${target} already has the app files; going straight to npm install`);
-      } else {
-        writeApp(framework, fw, target, url2);
-        log.note(`\u2714 ${fw.label} app written to ${target}, reading Drupal at ${url2}`);
-      }
-      if (install) {
-        const env = { CI: "1", NG_CLI_ANALYTICS: "false", ...npm_registry ? { npm_config_registry: npm_registry } : {} };
-        const r = await run("npm", ["install", "--no-audit", "--no-fund"], { cwd: target, timeoutMs: 15 * 6e4, env });
-        if (!r.ok && /E401|Unable to authenticate/.test(r.stdout + r.stderr)) {
-          const reg = npm_registry ?? (await run("npm", ["config", "get", "registry"])).stdout.trim();
-          log.note(
-            `\u2718 npm install: registry ${reg} refused the request (401). The app files are in place.
-  Log in to that registry (npm login --registry=${reg}) and run npm install in ${target},
-  or call frontend_scaffold again (it resumes) with npm_registry set to a registry you can use.`
-          );
-          return ok(log.text());
-        }
-        await log.step("npm install", r);
-        const pinned = pinInstalledVersions(target);
-        if (pinned.length) log.note(`\u2714 versions recorded: ${pinned.join(", ")}`);
-      } else {
-        log.note("\u2022 npm install skipped");
-      }
-      log.note(
-        `
-Start it:
-  cd ${target} && npm run dev
-Then open http://localhost:${fw.port}
-` + (fw.access === "dev-proxy" ? "In dev the app calls /jsonapi on its own port and the dev server forwards to Drupal, so no CORS change is needed. For production, serve it behind the same domain or add its origin to CORS." : "The app fetches from Drupal on the server, so the browser never calls Drupal directly.") + (fw.editor ? `
-The content editor is at http://localhost:${fw.port}/admin. Run editorial_setup once so Drupal serves its forms and accepts writes.` : "")
-      );
-      return ok(log.text());
-    })
-  );
-  server2.registerTool(
-    "sample_content_create",
-    {
-      title: "Create sample content",
-      description: "Makes sure the site has the Basic HTML text format and the Article and Basic page content types (Drupal core recipes basic_html_format_editor, article_content_type and page_content_type; a minimal install has none of them, and on current Drupal 11 (checked on 11.4.14) no install profile adds the content types), then creates published demo articles and an About page so a new frontend has something to show.",
-      inputSchema: { project_dir: projectDir, count: external_exports.number().int().min(1).max(20).default(3).describe("Number of sample articles") }
-    },
-    guarded(async ({ project_dir, count }) => {
-      const p = detectProject(resolveDir(project_dir));
-      const log = new StepLog();
-      const needs = [
-        // Without this format, body fields render as empty `processed` HTML in JSON:API.
-        ["Basic HTML text format", "\\Drupal\\filter\\Entity\\FilterFormat::load('basic_html')", "basic_html_format_editor"],
-        ["article content type", "\\Drupal\\node\\Entity\\NodeType::load('article')", "article_content_type"],
-        ["page content type", "\\Drupal\\node\\Entity\\NodeType::load('page')", "page_content_type"]
-      ];
-      for (const [what, check2, recipeName] of needs) {
-        const has = await drush(p, ["php:eval", `echo PHP_EOL . 'HL:' . (${check2} ? 1 : 0);`]);
-        if (/HL:1/.test(has.stdout)) {
-          log.note(`\u2022 ${what} already exists`);
-          continue;
-        }
-        const recipe = join3(p.dir, p.docroot, "core", "recipes", recipeName);
-        if (!existsSync3(recipe)) throw new Error(`No ${what} and no core recipe ${recipeName} (needs Drupal 10.3+).`);
-        await log.step(`add ${what} (core recipe ${recipeName})`, drush(p, ["recipe", phpPath(p, recipe), "--yes"], 10 * 6e4));
-      }
-      const php = `
-$titles = ['Welcome to your headless site', 'Drupal is serving this over JSON:API', 'Edit me in Drupal and reload the frontend'];
-for ($i = 0; $i < ${count}; $i++) {
-  \\Drupal\\node\\Entity\\Node::create([
-    'type' => 'article',
-    'title' => $titles[$i % 3] . ($i >= 3 ? ' #' . ($i + 1) : ''),
-    'body' => ['value' => '<p>Sample article created by the drupal-headless plugin. Edit or delete it in Drupal.</p>', 'format' => 'basic_html'],
-    'status' => 1,
-    'promote' => 1,
-    'uid' => 1,
-  ])->save();
-}
-\\Drupal\\node\\Entity\\Node::create([
-  'type' => 'page',
-  'title' => 'About',
-  'body' => ['value' => '<p>A Basic page from Drupal. Pages are at /jsonapi/node/page.</p>', 'format' => 'basic_html'],
-  'status' => 1,
-  'uid' => 1,
-])->save();
-echo PHP_EOL . 'HL:ok';`;
-      const r = await log.step(`create ${count} sample articles and an About page`, drush(p, ["php:eval", php]));
-      if (!/HL:ok/.test(r.stdout)) throw new Error(`Content creation gave no confirmation:
-${tail(r.stdout + r.stderr, 1500)}`);
-      await log.step("drush cache:rebuild", drush(p, ["cache:rebuild"]));
-      log.note("Run config_export to record the new content types.");
-      return ok(log.text());
-    })
-  );
-}
-
-// src/tools/headless.ts
-import { appendFileSync as appendFileSync2, chmodSync as chmodSync2, cpSync as cpSync2, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4 } from "node:fs";
-import { dirname as dirname2, join as join5, resolve as resolve3 } from "node:path";
+import { cpSync as cpSync2, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync4, readdirSync as readdirSync2, renameSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { basename, dirname as dirname2, join as join5, resolve as resolve3 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
+// src/tools/headless.ts
+import { appendFileSync as appendFileSync2, chmodSync as chmodSync2, cpSync, existsSync as existsSync4, mkdirSync, readFileSync as readFileSync3 } from "node:fs";
+import { dirname, join as join4, resolve as resolve2 } from "node:path";
+import { fileURLToPath } from "node:url";
+
 // src/settings.ts
-import { chmodSync, existsSync as existsSync4, readFileSync as readFileSync3, statSync, writeFileSync as writeFileSync2, appendFileSync } from "node:fs";
-import { join as join4 } from "node:path";
+import { chmodSync, existsSync as existsSync3, readFileSync as readFileSync2, statSync, writeFileSync, appendFileSync } from "node:fs";
+import { join as join3 } from "node:path";
 function withWritable(paths, fn) {
-  const saved = paths.filter(existsSync4).map((p) => [p, statSync(p).mode]);
+  const saved = paths.filter(existsSync3).map((p) => [p, statSync(p).mode]);
   for (const [p, mode] of saved) chmodSync(p, mode | 128);
   try {
     return fn();
@@ -37125,14 +36933,14 @@ function withWritable(paths, fn) {
   }
 }
 function siteDir(p) {
-  return join4(p.dir, p.docroot, "sites", "default");
+  return join3(p.dir, p.docroot, "sites", "default");
 }
 function ensureSettingsBlock(p, marker, php) {
   const dir = siteDir(p);
-  const file2 = join4(dir, "settings.php");
-  if (!existsSync4(file2)) throw new Error(`${file2} not found; install Drupal first`);
+  const file2 = join3(dir, "settings.php");
+  if (!existsSync3(file2)) throw new Error(`${file2} not found; install Drupal first`);
   const tag = `// drupal-headless:${marker}`;
-  if (readFileSync3(file2, "utf8").includes(tag)) return "present";
+  if (readFileSync2(file2, "utf8").includes(tag)) return "present";
   withWritable([dir, file2], () => appendFileSync(file2, `
 ${tag}
 ${php.trim()}
@@ -37141,8 +36949,8 @@ ${php.trim()}
 }
 function writeSiteFile(p, name, content) {
   const dir = siteDir(p);
-  const file2 = join4(dir, name);
-  withWritable([dir, file2], () => writeFileSync2(file2, content));
+  const file2 = join3(dir, name);
+  withWritable([dir, file2], () => writeFileSync(file2, content));
   return file2;
 }
 function corsServicesYaml(origins) {
@@ -37171,10 +36979,10 @@ var HEADLESS_PACKAGES = [
 ];
 function recipesRoot() {
   if (process.env.DRUPAL_HEADLESS_RECIPES) return process.env.DRUPAL_HEADLESS_RECIPES;
-  return resolve3(dirname2(fileURLToPath2(import.meta.url)), "..", "..", "..", "recipes");
+  return resolve2(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "recipes");
 }
 function recipeInstallList(file2) {
-  const lines = readFileSync4(file2, "utf8").split("\n");
+  const lines = readFileSync3(file2, "utf8").split("\n");
   const start = lines.findIndex((l) => /^install:\s*$/.test(l));
   if (start < 0) return [];
   const out = [];
@@ -37186,8 +36994,8 @@ function recipeInstallList(file2) {
   return out;
 }
 function ensureGitignore(dir, entry) {
-  const file2 = join5(dir, ".gitignore");
-  const current = existsSync5(file2) ? readFileSync4(file2, "utf8") : "";
+  const file2 = join4(dir, ".gitignore");
+  const current = existsSync4(file2) ? readFileSync3(file2, "utf8") : "";
   if (!current.split("\n").includes(entry)) appendFileSync2(file2, `${current && !current.endsWith("\n") ? "\n" : ""}${entry}
 `);
 }
@@ -37228,7 +37036,7 @@ ${tail(r.stdout + r.stderr, 2e3)}`);
 }
 function lockdownSummary(res) {
   const lines = [
-    `\u2714 JSON:API: ${res.disabled.length} resources disabled now, ${res.already_disabled.length} already disabled, ${res.kept.length} exposed`,
+    `\u2714 JSON:API: ${res.disabled.length} resource${res.disabled.length === 1 ? "" : "s"} disabled now, ${res.already_disabled.length} already disabled, ${res.kept.length} exposed`,
     `  exposed: ${res.kept.join(", ") || "none"}`
   ];
   if (res.left_as_configured.length) lines.push(`  enabled in JSON:API Extras, left as is: ${res.left_as_configured.join(", ")}`);
@@ -37254,13 +37062,13 @@ function registerHeadlessTools(server2) {
       if (!st.ok || !/successful/i.test(st.stdout)) throw new Error("Drupal is not installed here yet. Run site_install first.");
       const packages = [...HEADLESS_PACKAGES, ...with_next ? ["drupal/next"] : []];
       await log.step(`composer require ${packages.join(" ")}`, composer(p, ["require", ...packages, "--no-interaction", "-W"]));
-      const src = join5(recipesRoot(), "headless_api");
-      if (!existsSync5(join5(src, "recipe.yml"))) throw new Error(`Recipe not found at ${src}. Set DRUPAL_HEADLESS_RECIPES.`);
-      const dest = join5(p.dir, "recipes", "headless_api");
-      mkdirSync2(dirname2(dest), { recursive: true });
-      cpSync2(src, dest, { recursive: true });
+      const src = join4(recipesRoot(), "headless_api");
+      if (!existsSync4(join4(src, "recipe.yml"))) throw new Error(`Recipe not found at ${src}. Set DRUPAL_HEADLESS_RECIPES.`);
+      const dest = join4(p.dir, "recipes", "headless_api");
+      mkdirSync(dirname(dest), { recursive: true });
+      cpSync(src, dest, { recursive: true });
       log.note("\u2714 copied recipe to recipes/headless_api");
-      const modules = recipeInstallList(join5(dest, "recipe.yml"));
+      const modules = recipeInstallList(join4(dest, "recipe.yml"));
       const installed = await drush(p, ["pm:install", ...modules, "--yes"], 10 * 6e4);
       if (!installed.ok && /not serializable|Serialization of 'Closure'/.test(installed.stdout + installed.stderr)) {
         const core = await drush(p, ["status", "--field=drupal-version"]);
@@ -37271,11 +37079,11 @@ function registerHeadlessTools(server2) {
       await log.step(`drush pm:install ${modules.join(" ")}`, installed);
       await log.step("drush recipe headless_api", drush(p, ["recipe", phpPath(p, dest), "--yes"], 10 * 6e4));
       if (with_next) await log.step("drush pm:install next", drush(p, ["pm:install", "next", "--yes"]));
-      const keys = join5(p.dir, "keys");
-      mkdirSync2(keys, { recursive: true, mode: 448 });
-      const priv = join5(keys, "private.key");
-      const pub = join5(keys, "public.key");
-      if (!existsSync5(priv)) {
+      const keys = join4(p.dir, "keys");
+      mkdirSync(keys, { recursive: true, mode: 448 });
+      const priv = join4(keys, "private.key");
+      const pub = join4(keys, "public.key");
+      if (!existsSync4(priv)) {
         await log.step("generate OAuth private key", run("openssl", ["genrsa", "-out", priv, "2048"]));
         await log.step("derive OAuth public key", run("openssl", ["rsa", "-in", priv, "-pubout", "-out", pub]));
       } else {
@@ -37355,6 +37163,206 @@ New content types are exposed automatically; run jsonapi_lockdown again after ad
       await log.step(`drush pm:install ${modules.join(" ")}`, drush(p, ["pm:install", ...modules, "--yes"], 10 * 6e4));
       await log.step("drush cache:rebuild", drush(p, ["cache:rebuild"]));
       log.note("Run config_export to record the change.");
+      return ok(log.text());
+    })
+  );
+}
+
+// src/tools/frontend.ts
+var FRONTENDS = {
+  // React, Vue and Angular get the public site plus the content editor (shared editor modules) instead of drupal.js.
+  react: { label: "React (Vite)", port: 5173, access: "dev-proxy", env: (u) => `DRUPAL_URL=${u}
+`, editor: { lib: "src/lib", style: "src/style.css" } },
+  vue: { label: "Vue (Vite)", port: 5173, access: "dev-proxy", env: (u) => `DRUPAL_URL=${u}
+`, editor: { lib: "src/lib", style: "src/style.css" } },
+  angular: { label: "Angular (standalone)", port: 4200, access: "dev-proxy", editor: { lib: "src/lib", style: "src/styles.css", types: true } },
+  next: { label: "Next.js (App Router)", port: 3e3, access: "server-fetch", sharedTo: "lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
+` },
+  nuxt: { label: "Nuxt", port: 3e3, access: "server-fetch", sharedTo: "server/utils/drupal.js", env: (u) => `NUXT_DRUPAL_URL=${u}
+` },
+  sveltekit: { label: "SvelteKit", port: 5173, access: "server-fetch", sharedTo: "src/lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
+` },
+  astro: { label: "Astro", port: 4321, access: "server-fetch", sharedTo: "src/lib/drupal.js", env: (u) => `DRUPAL_URL=${u}
+` }
+};
+var FRAMEWORKS = Object.keys(FRONTENDS);
+function templatesRoot() {
+  if (process.env.DRUPAL_HEADLESS_TEMPLATES) return process.env.DRUPAL_HEADLESS_TEMPLATES;
+  return resolve3(dirname2(fileURLToPath2(import.meta.url)), "..", "..", "..", "templates");
+}
+function pinInstalledVersions(dir) {
+  const file2 = join5(dir, "package.json");
+  const pkg = JSON.parse(readFileSync4(file2, "utf8"));
+  const pinned = [];
+  for (const section of ["dependencies", "devDependencies"]) {
+    for (const [name, range] of Object.entries(pkg[section] ?? {})) {
+      if (range !== "latest") continue;
+      const installed = join5(dir, "node_modules", name, "package.json");
+      if (!existsSync5(installed)) continue;
+      const version2 = JSON.parse(readFileSync4(installed, "utf8")).version;
+      pkg[section][name] = `^${version2}`;
+      pinned.push(`${name}@${version2}`);
+    }
+  }
+  writeFileSync2(file2, JSON.stringify(pkg, null, 2) + "\n");
+  return pinned;
+}
+function writeApp(framework, fw, target, url2) {
+  const src = join5(templatesRoot(), framework);
+  if (!existsSync5(join5(src, "package.json"))) throw new Error(`Template not found at ${src}. Set DRUPAL_HEADLESS_TEMPLATES.`);
+  mkdirSync2(target, { recursive: true });
+  cpSync2(src, target, { recursive: true });
+  if (existsSync5(join5(target, "gitignore"))) renameSync(join5(target, "gitignore"), join5(target, ".gitignore"));
+  if (fw.sharedTo) {
+    mkdirSync2(dirname2(join5(target, fw.sharedTo)), { recursive: true });
+    cpSync2(join5(templatesRoot(), "_shared", "drupal.js"), join5(target, fw.sharedTo));
+  }
+  if (fw.env) writeFileSync2(join5(target, ".env"), fw.env(url2));
+  if (fw.editor) {
+    const shared = join5(templatesRoot(), "_shared", "editor");
+    mkdirSync2(join5(target, fw.editor.lib), { recursive: true });
+    for (const file2 of readdirSync2(shared)) {
+      if (file2 === "style.css") cpSync2(join5(shared, file2), join5(target, fw.editor.style));
+      else if (file2.endsWith(".d.ts") ? fw.editor.types : file2.endsWith(".js")) cpSync2(join5(shared, file2), join5(target, fw.editor.lib, file2));
+    }
+  }
+  if (framework === "angular") {
+    const route = { target: url2, secure: false, changeOrigin: true, cookieDomainRewrite: { "*": "" } };
+    const paths = ["/jsonapi", "/router", "/sites", "/api/editor", "/user/login", "/user/logout"];
+    writeFileSync2(join5(target, "proxy.conf.json"), JSON.stringify(Object.fromEntries(paths.map((p) => [p, route])), null, 2) + "\n");
+    writeFileSync2(
+      join5(target, "src", "config.ts"),
+      `// Written by frontend_scaffold.
+export const DRUPAL_URL = ${JSON.stringify(url2)};
+export const SITE_NAME = "Headless Drupal";
+`
+    );
+  }
+  const pkgFile = join5(target, "package.json");
+  const pkg = JSON.parse(readFileSync4(pkgFile, "utf8"));
+  pkg.name = basename(target).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || pkg.name;
+  writeFileSync2(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
+}
+function registerFrontendTools(server2) {
+  server2.registerTool(
+    "frontend_scaffold",
+    {
+      title: "Scaffold frontend",
+      description: `Creates a frontend app that lists Drupal articles over JSON:API, wired to the Drupal site. Frameworks: ${Object.entries(FRONTENDS).map(([k, f]) => `${k} = ${f.label}, port ${f.port}`).join("; ")}. React, Vue and Angular reach Drupal through their dev server proxy; Next.js, Nuxt, SvelteKit and Astro fetch on the server. Then runs npm install unless install is false.`,
+      inputSchema: {
+        project_dir: projectDir,
+        framework: external_exports.enum(FRAMEWORKS),
+        frontend_dir: external_exports.string().optional().describe("Absolute path for the app; default: a 'frontend' folder next to the Drupal project"),
+        drupal_url: external_exports.string().url().optional().describe("Defaults to the DDEV http:// URL (no local certificate needed)"),
+        install: external_exports.boolean().default(true).describe("Run npm install"),
+        npm_registry: external_exports.string().url().optional().describe("Registry for this install only, e.g. https://registry.npmjs.org/. Default: the user's npm config")
+      }
+    },
+    guarded(async ({ project_dir, framework, frontend_dir, drupal_url, install, npm_registry }) => {
+      const fw = FRONTENDS[framework];
+      const p = detectProject(resolveDir(project_dir));
+      const target = frontend_dir ? resolveDir(frontend_dir) : join5(dirname2(p.dir), "frontend");
+      if (target === p.dir) throw new Error("frontend_dir must differ from the Drupal project folder.");
+      const resuming = existsSync5(join5(target, "package.json")) && !existsSync5(join5(target, "node_modules"));
+      if (!resuming && existsSync5(target) && readdirSync2(target).some((f) => f !== ".DS_Store")) {
+        throw new Error(`${target} already exists and is not empty.`);
+      }
+      const d = drupal_url ? null : await ddevDescribe(p.dir);
+      const url2 = (drupal_url ?? d?.httpUrl ?? d?.url)?.replace(/\/$/, "");
+      if (!url2) throw new Error("Could not find the Drupal URL. Start DDEV or pass drupal_url.");
+      const log = new StepLog();
+      if (resuming) {
+        log.note(`\u2022 ${target} already has the app files; going straight to npm install`);
+      } else {
+        writeApp(framework, fw, target, url2);
+        log.note(`\u2714 ${fw.label} app written to ${target}, reading Drupal at ${url2}`);
+      }
+      if (install) {
+        const env = { CI: "1", NG_CLI_ANALYTICS: "false", ...npm_registry ? { npm_config_registry: npm_registry } : {} };
+        const r = await run("npm", ["install", "--no-audit", "--no-fund"], { cwd: target, timeoutMs: 15 * 6e4, env });
+        if (!r.ok && /E401|Unable to authenticate/.test(r.stdout + r.stderr)) {
+          const reg = npm_registry ?? (await run("npm", ["config", "get", "registry"])).stdout.trim();
+          log.note(
+            `\u2718 npm install: registry ${reg} refused the request (401). The app files are in place.
+  Log in to that registry (npm login --registry=${reg}) and run npm install in ${target},
+  or call frontend_scaffold again (it resumes) with npm_registry set to a registry you can use.`
+          );
+          return ok(log.text());
+        }
+        await log.step("npm install", r);
+        const pinned = pinInstalledVersions(target);
+        if (pinned.length) log.note(`\u2714 versions recorded: ${pinned.join(", ")}`);
+      } else {
+        log.note("\u2022 npm install skipped");
+      }
+      log.note(
+        `
+Start it:
+  cd ${target} && npm run dev
+Then open http://localhost:${fw.port}
+` + (fw.access === "dev-proxy" ? "In dev the app calls /jsonapi on its own port and the dev server forwards to Drupal, so no CORS change is needed. For production, serve it behind the same domain or add its origin to CORS." : "The app fetches from Drupal on the server, so the browser never calls Drupal directly.") + (fw.editor ? `
+The content editor is at http://localhost:${fw.port}/admin. Run editorial_setup once so Drupal serves its forms and accepts writes.` : "")
+      );
+      return ok(log.text());
+    })
+  );
+  server2.registerTool(
+    "sample_content_create",
+    {
+      title: "Create sample content",
+      description: "Makes sure the site has the Basic HTML text format and the Article and Basic page content types (Drupal core recipes basic_html_format_editor, article_content_type and page_content_type; a minimal install has none of them, and on current Drupal 11 (checked on 11.4.14) no install profile adds the content types), then creates published demo articles and an About page so a new frontend has something to show.",
+      inputSchema: { project_dir: projectDir, count: external_exports.number().int().min(1).max(20).default(3).describe("Number of sample articles") }
+    },
+    guarded(async ({ project_dir, count }) => {
+      const p = detectProject(resolveDir(project_dir));
+      const log = new StepLog();
+      const needs = [
+        // Without this format, body fields render as empty `processed` HTML in JSON:API.
+        ["Basic HTML text format", "\\Drupal\\filter\\Entity\\FilterFormat::load('basic_html')", "basic_html_format_editor"],
+        ["article content type", "\\Drupal\\node\\Entity\\NodeType::load('article')", "article_content_type"],
+        ["page content type", "\\Drupal\\node\\Entity\\NodeType::load('page')", "page_content_type"]
+      ];
+      let addedRecipe = false;
+      for (const [what, check2, recipeName] of needs) {
+        const has = await drush(p, ["php:eval", `echo PHP_EOL . 'HL:' . (${check2} ? 1 : 0);`]);
+        if (/HL:1/.test(has.stdout)) {
+          log.note(`\u2022 ${what} already exists`);
+          continue;
+        }
+        const recipe = join5(p.dir, p.docroot, "core", "recipes", recipeName);
+        if (!existsSync5(recipe)) throw new Error(`No ${what} and no core recipe ${recipeName} (needs Drupal 10.3+).`);
+        await log.step(`add ${what} (core recipe ${recipeName})`, drush(p, ["recipe", phpPath(p, recipe), "--yes"], 10 * 6e4));
+        addedRecipe = true;
+      }
+      if (addedRecipe) {
+        const extras = await drush(p, ["php:eval", "echo PHP_EOL . 'HL:' . (\\Drupal::moduleHandler()->moduleExists('jsonapi_extras') ? 1 : 0);"]);
+        if (/HL:1/.test(extras.stdout)) log.note(lockdownSummary(await lockdownJsonapi(p, log)));
+      }
+      const php = `
+$titles = ['Welcome to your headless site', 'Drupal is serving this over JSON:API', 'Edit me in Drupal and reload the frontend'];
+for ($i = 0; $i < ${count}; $i++) {
+  \\Drupal\\node\\Entity\\Node::create([
+    'type' => 'article',
+    'title' => $titles[$i % 3] . ($i >= 3 ? ' #' . ($i + 1) : ''),
+    'body' => ['value' => '<p>Sample article created by the drupal-headless plugin. Edit or delete it in Drupal.</p>', 'format' => 'basic_html'],
+    'status' => 1,
+    'promote' => 1,
+    'uid' => 1,
+  ])->save();
+}
+\\Drupal\\node\\Entity\\Node::create([
+  'type' => 'page',
+  'title' => 'About',
+  'body' => ['value' => '<p>A Basic page from Drupal. Pages are at /jsonapi/node/page.</p>', 'format' => 'basic_html'],
+  'status' => 1,
+  'uid' => 1,
+])->save();
+echo PHP_EOL . 'HL:ok';`;
+      const r = await log.step(`create ${count} sample articles and an About page`, drush(p, ["php:eval", php]));
+      if (!/HL:ok/.test(r.stdout)) throw new Error(`Content creation gave no confirmation:
+${tail(r.stdout + r.stderr, 1500)}`);
+      await log.step("drush cache:rebuild", drush(p, ["cache:rebuild"]));
+      log.note("Run config_export to record the new content types.");
       return ok(log.text());
     })
   );

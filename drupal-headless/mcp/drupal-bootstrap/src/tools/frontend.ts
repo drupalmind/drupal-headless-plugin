@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { StepLog, ddevDescribe, detectProject, drush, phpPath, resolveDir, run, tail } from "../runner.js";
 import { projectDir } from "../validate.js";
+import { lockdownJsonapi, lockdownSummary } from "./headless.js";
 import { guarded, ok } from "./util.js";
 
 interface Frontend {
@@ -190,6 +191,7 @@ export function registerFrontendTools(server: McpServer) {
         ["article content type", "\\Drupal\\node\\Entity\\NodeType::load('article')", "article_content_type"],
         ["page content type", "\\Drupal\\node\\Entity\\NodeType::load('page')", "page_content_type"],
       ];
+      let addedRecipe = false;
       for (const [what, check, recipeName] of needs) {
         const has = await drush(p, ["php:eval", `echo PHP_EOL . 'HL:' . (${check} ? 1 : 0);`]);
         if (/HL:1/.test(has.stdout)) {
@@ -199,6 +201,13 @@ export function registerFrontendTools(server: McpServer) {
         const recipe = join(p.dir, p.docroot, "core", "recipes", recipeName);
         if (!existsSync(recipe)) throw new Error(`No ${what} and no core recipe ${recipeName} (needs Drupal 10.3+).`);
         await log.step(`add ${what} (core recipe ${recipeName})`, drush(p, ["recipe", phpPath(p, recipe), "--yes"], 10 * 60_000));
+        addedRecipe = true;
+      }
+      // The recipes enable modules (the text editor, for one) whose config entities JSON:API would
+      // expose. If the headless preset already locked JSON:API down, lock the new ones too.
+      if (addedRecipe) {
+        const extras = await drush(p, ["php:eval", "echo PHP_EOL . 'HL:' . (\\Drupal::moduleHandler()->moduleExists('jsonapi_extras') ? 1 : 0);"]);
+        if (/HL:1/.test(extras.stdout)) log.note(lockdownSummary(await lockdownJsonapi(p, log)));
       }
       const php = `
 $titles = ['Welcome to your headless site', 'Drupal is serving this over JSON:API', 'Edit me in Drupal and reload the frontend'];

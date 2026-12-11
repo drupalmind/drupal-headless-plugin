@@ -79,7 +79,7 @@ echo PHP_EOL . 'HL_RESULT:' . json_encode($out) . PHP_EOL;
 
 type Lockdown = { disabled: string[]; already_disabled: string[]; kept: string[]; left_as_configured: string[] };
 
-async function lockdownJsonapi(p: Project, log: StepLog): Promise<Lockdown> {
+export async function lockdownJsonapi(p: Project, log: StepLog): Promise<Lockdown> {
   // The deny list is a constant above; no tool input reaches the PHP code.
   const code = LOCKDOWN_PHP.replace("__DENY__", JSON.stringify(PRIVATE_CONTENT_TYPES));
   const r = await log.step("disable unused JSON:API resources", drush(p, ["php:eval", code]));
@@ -91,9 +91,9 @@ async function lockdownJsonapi(p: Project, log: StepLog): Promise<Lockdown> {
   return res;
 }
 
-function lockdownSummary(res: Lockdown): string {
+export function lockdownSummary(res: Lockdown): string {
   const lines = [
-    `✔ JSON:API: ${res.disabled.length} resources disabled now, ${res.already_disabled.length} already disabled, ${res.kept.length} exposed`,
+    `✔ JSON:API: ${res.disabled.length} resource${res.disabled.length === 1 ? "" : "s"} disabled now, ${res.already_disabled.length} already disabled, ${res.kept.length} exposed`,
     `  exposed: ${res.kept.join(", ") || "none"}`,
   ];
   if (res.left_as_configured.length) lines.push(`  enabled in JSON:API Extras, left as is: ${res.left_as_configured.join(", ")}`);
